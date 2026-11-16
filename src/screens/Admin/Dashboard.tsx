@@ -1,7 +1,9 @@
 import { labelPapOptions } from "../../lib/papLabel";
 import { useEffect, useMemo, useState } from "react";
-import { FileText, Landmark, PiggyBank, Link2, Link2Off, Search, Scale, Banknote, Wallet } from "lucide-react";
+import { FileText, Landmark, PiggyBank, Link2, Link2Off, Search, Scale, Banknote, Wallet, RefreshCw } from "lucide-react";
 import AdminLayout from "./AdminLayout";
+import { Button } from "../../components/ui/button";
+import { SyncAllDialog } from "../../components/admin/SyncAllDialog";
 import { StatCardsSkeleton } from "./Skeleton";
 import MonthlyBarChart from "../../components/charts/MonthlyBarChart";
 import HorizontalBarChart from "../../components/charts/HorizontalBarChart";
@@ -64,29 +66,33 @@ const Dashboard = () => {
   const [saroFilter, setSaroFilter] = useState("");
   const [clusterFilter, setClusterFilter] = useState<FundCluster | "">("");
 
+  const [syncAllOpen, setSyncAllOpen] = useState(false);
+
+  const load = async () => {
+    setLoading(true);
+    try {
+      const [saros, ntcas, customDisb, disbTracker, raods, paps] = await Promise.all([
+        receivedSaroApi.list({}),
+        ntcaApi.list({}),
+        ntcaDisbursementApi.list({}),
+        disbursementApi.list({}),
+        raodApi.list({}),
+        papApi.list(),
+      ]);
+      setSaroList(saros);
+      setNtcaList(ntcas);
+      setCustomDisbursements(customDisb);
+      setDisbursementTrackerRows(disbTracker);
+      setRaodList(raods);
+      setPapList(paps);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   useEffect(() => {
-    const load = async () => {
-      setLoading(true);
-      try {
-        const [saros, ntcas, customDisb, disbTracker, raods, paps] = await Promise.all([
-          receivedSaroApi.list({}),
-          ntcaApi.list({}),
-          ntcaDisbursementApi.list({}),
-          disbursementApi.list({}),
-          raodApi.list({}),
-          papApi.list(),
-        ]);
-        setSaroList(saros);
-        setNtcaList(ntcas);
-        setCustomDisbursements(customDisb);
-        setDisbursementTrackerRows(disbTracker);
-        setRaodList(raods);
-        setPapList(paps);
-      } finally {
-        setLoading(false);
-      }
-    };
     load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const availableYears = useMemo(() => {
@@ -357,8 +363,11 @@ const Dashboard = () => {
           <h2 className="text-base font-semibold text-foreground">Good day, Admin!</h2>
           <p className="text-sm text-muted-foreground mt-0.5">Here&apos;s what&apos;s happening in your system today.</p>
         </div>
-        <span className="text-3xl sm:hidden">📊</span>
+        <Button onClick={() => setSyncAllOpen(true)} title="Sync all linked Google Sheets" aria-label="Sync All">
+          <RefreshCw className="w-4 h-4 mr-2" /> Sync All
+        </Button>
       </div>
+      <SyncAllDialog open={syncAllOpen} onOpenChange={setSyncAllOpen} onDone={load} />
 
 
       {/* Filters — one row, above everything they scope */}
