@@ -980,7 +980,7 @@ const ReceivedSaroPage = () => {
   const {
     year, quarter, dateFrom, dateTo,
     setYear, applyQuarter, setDateFrom, setDateTo,
-    clear: clearDateFilters, inRange, hasActiveDateFilter,
+    clear: clearDateFilters, inRange, inRangeBySheetYear, hasActiveDateFilter,
   } = useDateRangeFilter(availableYears);
 
   const clearFilters = () => {
@@ -990,7 +990,7 @@ const ReceivedSaroPage = () => {
   const filtered = useMemo(() => {
     const q = search.toLowerCase();
     return entries.filter((e) => {
-      if (!inRange(e.date_received)) return false;
+      if (!inRangeBySheetYear(e.date_received, e.year)) return false;
       if (papFilter && e.pap_code !== papFilter) return false;
       if (!q) return true;
       return (
@@ -1000,7 +1000,7 @@ const ReceivedSaroPage = () => {
         e.fund_type.toLowerCase().includes(q)
       );
     });
-  }, [entries, search, papFilter, inRange]);
+  }, [entries, search, papFilter, inRangeBySheetYear]);
 
   // One line per linked sheet (matched by the year set on the sheet), plus any SAROs with no linked sheet.
   const sheetTotals = useMemo(() => {

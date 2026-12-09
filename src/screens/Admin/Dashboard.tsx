@@ -141,7 +141,7 @@ const Dashboard = () => {
   const {
     year, quarter, dateFrom, dateTo,
     setYear, applyQuarter, setDateFrom, setDateTo,
-    clear: clearDateFilters, inRange, hasActiveDateFilter,
+    clear: clearDateFilters, inRange, inRangeBySheetYear, hasActiveDateFilter,
   } = useDateRangeFilter(availableYears);
 
   const clearFilters = () => {
@@ -149,11 +149,11 @@ const Dashboard = () => {
   };
 
   const filteredSaro = useMemo(() => saroList.filter((s) =>
-    inRange(s.date_received) &&
+    inRangeBySheetYear(s.date_received, s.year) &&
     (!papFilter || s.pap_code === papFilter) &&
     (!saroFilter || s.saro_no === saroFilter) &&
     (!clusterFilter || papFundClusterByCode.get(s.pap_code) === clusterFilter)
-  ), [saroList, inRange, papFilter, saroFilter, clusterFilter, papFundClusterByCode]);
+  ), [saroList, inRangeBySheetYear, papFilter, saroFilter, clusterFilter, papFundClusterByCode]);
 
   const filteredNtca = useMemo(() => ntcaList.filter((n) =>
     inRange(n.date_of_ntca) &&

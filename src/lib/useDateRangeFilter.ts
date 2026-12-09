@@ -84,11 +84,22 @@ export function useDateRangeFilter(availableYears: number[]) {
     [dateFrom, dateTo]
   );
 
+  // For records that belong to a yearly sheet (SAROs): a whole-year pick means
+  // "that year's sheet", so a 2025-dated SARO carried over into the 2026 sheet
+  // still counts for 2026. A quarter or a typed range still goes by the date.
+  const inRangeBySheetYear = useCallback(
+    (date: string, sheetYear?: number | null) => {
+      if (year !== "all" && quarter === "all" && sheetYear) return sheetYear === Number(year);
+      return inRange(date);
+    },
+    [year, quarter, inRange]
+  );
+
   const hasActiveDateFilter = year !== "all" || quarter !== "all" || !!dateFrom || !!dateTo;
 
   return {
     year, quarter, dateFrom, dateTo,
     setYear, applyQuarter, setDateFrom, setDateTo,
-    clear, inRange, hasActiveDateFilter,
+    clear, inRange, inRangeBySheetYear, hasActiveDateFilter,
   };
 }
