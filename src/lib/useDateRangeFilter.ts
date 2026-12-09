@@ -95,11 +95,23 @@ export function useDateRangeFilter(availableYears: number[]) {
     [year, quarter, inRange]
   );
 
+  // For RAOD rows: most only carry a Date of Obligation (the Date of SARO is set
+  // on allotment rows alone), so a row is dated by the first date it has. A row
+  // with no date at all only shows while no date filter is applied — otherwise it
+  // used to slip through and pull every year's obligations into a single year.
+  const inRangeByFirstDate = useCallback(
+    (...dates: (string | null | undefined)[]) => {
+      const d = dates.find(Boolean);
+      return d ? inRange(d) : !(dateFrom || dateTo);
+    },
+    [inRange, dateFrom, dateTo]
+  );
+
   const hasActiveDateFilter = year !== "all" || quarter !== "all" || !!dateFrom || !!dateTo;
 
   return {
     year, quarter, dateFrom, dateTo,
     setYear, applyQuarter, setDateFrom, setDateTo,
-    clear, inRange, inRangeBySheetYear, hasActiveDateFilter,
+    clear, inRange, inRangeBySheetYear, inRangeByFirstDate, hasActiveDateFilter,
   };
 }

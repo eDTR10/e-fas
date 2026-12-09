@@ -141,7 +141,7 @@ const Dashboard = () => {
   const {
     year, quarter, dateFrom, dateTo,
     setYear, applyQuarter, setDateFrom, setDateTo,
-    clear: clearDateFilters, inRange, inRangeBySheetYear, hasActiveDateFilter,
+    clear: clearDateFilters, inRange, inRangeBySheetYear, inRangeByFirstDate, hasActiveDateFilter,
   } = useDateRangeFilter(availableYears);
 
   const clearFilters = () => {
@@ -181,13 +181,13 @@ const Dashboard = () => {
       (!clusterFilter || (papCode !== undefined && papFundClusterByCode.get(papCode) === clusterFilter));
   }), [disbursementTrackerRows, inRange, papFilter, clusterFilter, papCodeByOrsNo, papFundClusterByCode]);
 
-  // RAOD dates use date_of_saro (same field RaodPage.tsx filters by).
+  // RAOD rows are dated by Date of Obligation, else Date of SARO (same rule as RaodPage.tsx).
   const filteredRaod = useMemo(() => raodList.filter((r) =>
-    (!r.date_of_saro || inRange(r.date_of_saro)) &&
+    inRangeByFirstDate(r.date_of_obligation, r.date_of_saro) &&
     (!papFilter || r.pap_code === papFilter) &&
     (!saroFilter || r.saro_no === saroFilter) &&
     (!clusterFilter || papFundClusterByCode.get(r.pap_code) === clusterFilter)
-  ), [raodList, inRange, papFilter, saroFilter, clusterFilter, papFundClusterByCode]);
+  ), [raodList, inRangeByFirstDate, papFilter, saroFilter, clusterFilter, papFundClusterByCode]);
 
   const totalSaroAmount = filteredSaro.reduce((s, x) => s + Number(x.amount), 0);
   const totalNtcaAmount = filteredNtca.reduce((s, x) => s + Number(x.amount), 0);

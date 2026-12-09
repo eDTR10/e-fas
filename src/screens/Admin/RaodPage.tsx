@@ -551,7 +551,7 @@ const RaodPage = () => {
   const {
     year, quarter, dateFrom, dateTo,
     setYear, applyQuarter, setDateFrom, setDateTo,
-    clear: clearDateFilters, inRange, hasActiveDateFilter,
+    clear: clearDateFilters, inRangeByFirstDate, hasActiveDateFilter,
   } = useDateRangeFilter(availableYears);
 
   const clearFilters = () => {
@@ -561,7 +561,7 @@ const RaodPage = () => {
   const filtered = useMemo(() => {
     const q = search.toLowerCase();
     return entries.filter((s) => {
-      if (s.date_of_saro && !inRange(s.date_of_saro)) return false;
+      if (!inRangeByFirstDate(s.date_of_obligation, s.date_of_saro)) return false;
       if (papFilter && s.pap_code !== papFilter) return false;
       if (fundTypeFilter && s.fund_type_description !== fundTypeFilter) return false;
       if (!q) return true;
@@ -573,7 +573,7 @@ const RaodPage = () => {
         s.ors_no.toLowerCase().includes(q)
       );
     });
-  }, [entries, search, papFilter, fundTypeFilter, inRange]);
+  }, [entries, search, papFilter, fundTypeFilter, inRangeByFirstDate]);
 
   // RAOD entries aren't linked server-side, but many share a SARO No. —
   // group them client-side so the table reads as one accordion row per
@@ -622,7 +622,7 @@ const RaodPage = () => {
   // Reset to page 1 when filters change
   useEffect(() => {
     setCurrentPage(1);
-  }, [search, papFilter, fundTypeFilter, inRange, columnFilters, papGroupsSorted.length]);
+  }, [search, papFilter, fundTypeFilter, inRangeByFirstDate, columnFilters, papGroupsSorted.length]);
 
   const toggleExpanded = (key: string) =>
     setExpanded((prev) => {
