@@ -572,7 +572,14 @@ const RaodPage = () => {
       .finally(() => { if (!cancelled) setReconcileLoading(false); });
     return () => { cancelled = true; };
   }, [year, quarter, reconcileKey]);
-  const pageLoading = loading || reconcileLoading;
+  // Don't hold the whole page for a slow sheet read: after 6s show the data and let the warnings arrive when ready.
+  const [reconcileSlow, setReconcileSlow] = useState(false);
+  useEffect(() => {
+    if (!reconcileLoading) { setReconcileSlow(false); return; }
+    const t = setTimeout(() => setReconcileSlow(true), 6000);
+    return () => clearTimeout(t);
+  }, [reconcileLoading]);
+  const pageLoading = loading || (reconcileLoading && !reconcileSlow);
   const cardWarning = (metric: "allotment" | "obligated" | "disbursed" | "unobligated") => {
     const m = reconcile?.metrics[metric];
     return m && !m.matches ? { warning: true, onClick: () => setMismatchMetric(metric) } : {};
