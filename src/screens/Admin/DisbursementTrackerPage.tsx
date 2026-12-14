@@ -557,9 +557,17 @@ const DisbursementTrackerPage = () => {
     }
   };
 
+  // A DV with no processed date is still filed under the year/month in its own DV number (2025-12-2984 ->
+  // December 2025), so it never leaks into another year's totals.
+  const entryDate = (d: { date: string | null; dv_number: string }): string | null => {
+    if (d.date) return d.date;
+    const m = /^(\d{4})-(\d{2})-/.exec((d.dv_number || "").trim());
+    return m ? `${m[1]}-${m[2]}-01` : null;
+  };
+
   const availableYears = useMemo(() => {
     const years = new Set<number>();
-    entries.forEach((d) => { if (d.date) years.add(Number(d.date.slice(0, 4))); });
+    entries.forEach((d) => { const ed = entryDate(d); if (ed) years.add(Number(ed.slice(0, 4))); });
     return Array.from(years).sort((a, b) => b - a);
   }, [entries]);
 
@@ -576,7 +584,8 @@ const DisbursementTrackerPage = () => {
   const filtered = useMemo(() => {
     const q = search.toLowerCase();
     return entries.filter((d) => {
-      if (d.date && !inRange(d.date)) return false;
+      const ed = entryDate(d);
+      if (ed && !inRange(ed)) return false;
       if (fundSourceFilter && normalizeFundSource(d.fund_source) !== fundSourceFilter) return false;
       if (!q) return true;
       return (
