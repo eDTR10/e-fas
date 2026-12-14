@@ -560,14 +560,19 @@ const RaodPage = () => {
   const [reconcile, setReconcile] = useState<RaodReconciliation | null>(null);
   const [reconcileKey, setReconcileKey] = useState(0);
   const [mismatchMetric, setMismatchMetric] = useState<"allotment" | "obligated" | "disbursed" | "unobligated" | null>(null);
+  // True while the comparison is in flight; the page shows nothing until the data AND the warnings are ready.
+  const [reconcileLoading, setReconcileLoading] = useState(true);
   useEffect(() => {
-    if (year === "all" || quarter !== "all") { setReconcile(null); return; }
+    if (year === "all" || quarter !== "all") { setReconcile(null); setReconcileLoading(false); return; }
     let cancelled = false;
+    setReconcileLoading(true);
     sheetSyncApi.raodReconcile(Number(year))
       .then((data) => { if (!cancelled) setReconcile(data); })
-      .catch(() => { if (!cancelled) setReconcile(null); }); // the sheet can't be read right now: show no warnings
+      .catch(() => { if (!cancelled) setReconcile(null); }) // the sheet can't be read right now: show no warnings
+      .finally(() => { if (!cancelled) setReconcileLoading(false); });
     return () => { cancelled = true; };
   }, [year, quarter, reconcileKey]);
+  const pageLoading = loading || reconcileLoading;
   const cardWarning = (metric: "allotment" | "obligated" | "disbursed" | "unobligated") => {
     const m = reconcile?.metrics[metric];
     return m && !m.matches ? { warning: true, onClick: () => setMismatchMetric(metric) } : {};
@@ -811,7 +816,7 @@ const RaodPage = () => {
       </div>
 
       {/* KPI Strip */}
-      <KpiStrip loading={loading} cards={[
+      <KpiStrip loading={pageLoading} cards={[
         { ...cardWarning("allotment"), title: "Total Allotment", value: formatMoney(filtered.reduce((s, x) => s + Number(x.amount_of_allotment || 0), 0)), subtitle: 'Sheet column: "Amount of Allotment"', icon: FileText },
         { ...cardWarning("obligated"), title: "Total Obligated", subtitle: 'Sheet column: "Obligated Amount"', value: formatMoney(filtered.reduce((s, x) => s + Number(x.obligated_amount || 0), 0)), icon: Wallet },
         { ...cardWarning("disbursed"), title: "Total Disbursed", subtitle: 'Sheet columns: "Cash" + "Non TRA"', value: formatMoney(filtered.reduce((s, x) => s + Number(x.cash || 0) + Number(x.non_tra || 0), 0)), icon: Scale },
@@ -820,8 +825,8 @@ const RaodPage = () => {
 
       <BulkActionBar count={selected.size} itemLabel="RAOD record" onDelete={handleBulkDelete} onClear={clearSelection} />
 
-      {loading ? (
-        <TableSkeleton rows={6} />
+      {pageLoading ? (
+        <TableSkeleton rows={6} label={loading ? "Fetching data…" : "Comparing with the sheet…"} />
       ) : (
         <div className="bg-card border border-border rounded-xl overflow-hidden">
           <div className="grid grid-cols-[24px_24px_1.4fr_1fr_1fr_1fr] gap-4 px-5 sm:gap-2 sm:px-3 py-3 border-b border-border bg-muted/40 text-xs font-semibold text-muted-foreground uppercase tracking-wide slg:grid-cols-[24px_24px_1.4fr_auto]">
@@ -1098,7 +1103,7 @@ const RaodPage = () => {
         availablePageSizes={[10, 25, 50, 100]}
       />
 
-      {!loading && (
+      {!pageLoading && (
         <p className="text-xs text-muted-foreground mt-3">Showing {paginatedPapGroups.length} of {papGroupsSorted.length} PAP/Project group(s) — {groups.length} SARO No. group(s), {filtered.length} RAOD record(s) total (page {currentPage} of {totalPages})</p>
       )}
 
