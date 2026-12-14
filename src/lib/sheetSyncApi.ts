@@ -131,6 +131,7 @@ export interface SheetSyncPreview {
 }
 
 export interface ReconcileRow {
+  dv_number?: string;
   row_number: number;
   saro_no: string;
   ors_no: string;
@@ -142,7 +143,7 @@ export interface ReconcileRow {
 }
 
 export interface ReconcileReason {
-  kind: "pulled_in" | "left_out" | "hidden" | "not_synced";
+  kind: string;
   title: string;
   reason: string;
   amount: string;
@@ -152,6 +153,8 @@ export interface ReconcileReason {
 
 export interface ReconcileMetric {
   label: string;
+  // 'count' for a number of records (shown without cents); money otherwise.
+  unit?: "count";
   sheet: string;
   system: string;
   difference: string;
@@ -160,11 +163,12 @@ export interface ReconcileMetric {
 }
 
 // The system's RAOD totals for one year next to the Google Sheet's, and why they differ.
-export interface RaodReconciliation {
-  year: number;
+export interface SheetReconciliation {
+  year: number | null;
   sheets: { label: string; year: number | null; rows: number; link: string }[];
-  metrics: Record<"allotment" | "obligated" | "disbursed" | "unobligated", ReconcileMetric>;
+  metrics: Record<string, ReconcileMetric>;
 }
+export type RaodReconciliation = SheetReconciliation;
 
 export const sheetSyncApi = {
   list: async (table?: SyncTable): Promise<SheetSyncSource[]> => {
@@ -192,12 +196,18 @@ export const sheetSyncApi = {
     return data;
   },
 
+  // Disbursement Tracker: DV count and DV Amount vs the DV sheet(s), for one year or "all".
+  dvReconcile: async (year: number | "all"): Promise<SheetReconciliation> => {
+    const { data } = await api.get<SheetReconciliation>(`${BASE}/dv_reconcile/`, { params: { year } });
+    return data;
+  },
+
   raodReconcile: async (year: number): Promise<RaodReconciliation> => {
     const { data } = await api.get<RaodReconciliation>(`${BASE}/raod_reconcile/`, { params: { year } });
     return data;
   },
 
-  // After a confirmed RAOD sync: removes stored rows the sheets no longer contain, so totals equal the sheet's.
+  // After a confirmed RAOD / Disbursement Tracker sync: removes stored rows the sheets no longer contain, so totals equal the sheet's.
   pruneStale: async (table: SyncTable): Promise<{ removed: number }> => {
     const { data } = await api.post<{ removed: number }>(`${BASE}/prune_stale/`, { table });
     return data;

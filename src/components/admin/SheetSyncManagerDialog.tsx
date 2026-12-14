@@ -586,8 +586,8 @@ export function SheetSyncManagerDialog({
       if (rows.length > 0) {
         const result = await confirmPreviewRows(table, rows);
         counts.push(`${result.created} created`, `${result.updated} updated`);
-        if (table === "raod") {
-          const { removed } = await sheetSyncApi.pruneStale("raod");
+        if (table === "raod" || table === "disbursement_tracker") {
+          const { removed } = await sheetSyncApi.pruneStale(table);
           if (removed > 0) counts.push(`${removed} removed (no longer in the sheet)`);
         }
         await sheetSyncApi.markSynced(table);

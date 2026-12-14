@@ -17,7 +17,8 @@ import { useDateRangeFilter } from "../../lib/useDateRangeFilter";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
 } from "../../components/ui/dialog";
-import { sheetSyncApi } from "../../lib/sheetSyncApi";
+import { sheetSyncApi, type SheetReconciliation } from "../../lib/sheetSyncApi";
+import SheetMismatchDialog from "../../components/admin/SheetMismatchDialog";
 import { disbursementApi, Disbursement, DisbursementImportRow } from "../../lib/disbursementApi";
 
 import { raodApi, raodOrsKey, SARO } from "../../lib/raodApi";
@@ -577,6 +578,29 @@ const DisbursementTrackerPage = () => {
     clear: clearDateFilters, inRange, hasActiveDateFilter,
   } = useDateRangeFilter(availableYears);
 
+  // The DV count / DV Amount next to the DV sheet's. Fetched in the background (it reads the sheets) for a whole
+  // year or for all years; a card that differs turns amber and explains why when tapped. The page waits for it.
+  const [reconcile, setReconcile] = useState<SheetReconciliation | null>(null);
+  const [reconcileLoading, setReconcileLoading] = useState(true);
+  const [reconcileKey, setReconcileKey] = useState(0);
+  const [mismatchMetric, setMismatchMetric] = useState<string | null>(null);
+  useEffect(() => {
+    const wholeYear = quarter === "all" && (year !== "all" || (!dateFrom && !dateTo));
+    if (!wholeYear) { setReconcile(null); setReconcileLoading(false); return; }
+    let cancelled = false;
+    setReconcileLoading(true);
+    sheetSyncApi.dvReconcile(year === "all" ? "all" : Number(year))
+      .then((data) => { if (!cancelled) setReconcile(data); })
+      .catch(() => { if (!cancelled) setReconcile(null); })
+      .finally(() => { if (!cancelled) setReconcileLoading(false); });
+    return () => { cancelled = true; };
+  }, [year, quarter, dateFrom, dateTo, reconcileKey]);
+  const pageLoading = loading || reconcileLoading;
+  const cardWarning = (metric: string) => {
+    const m = reconcile?.metrics[metric];
+    return m && !m.matches ? { warning: true, onClick: () => setMismatchMetric(metric) } : {};
+  };
+
   const clearFilters = () => {
     clearDateFilters(); setFundSourceFilter(""); setStatusFilter(""); setSearch(""); setCurrentPage(1);
   };
@@ -789,9 +813,9 @@ const DisbursementTrackerPage = () => {
       {/* Amount is a whole-DV value, while Net is preserved per source ORS
           line. This keeps the DV count/Amount grouped without dropping the
           Net breakdown recorded in the working sheet. */}
-      <KpiStrip loading={loading} cards={[
-        { title: "Total DVs", subtitle: 'Sheet column: "DV NUMBER" (one per DV)', value: String(groups.length), icon: Wallet },
-        { title: "Total DV Amount", subtitle: 'Sheet column: "AMOUNT" (summed per DV)', value: formatMoney(groups.reduce((s, g) => s + g.totalAmount, 0)), icon: FileText },
+      <KpiStrip loading={pageLoading} cards={[
+        { ...cardWarning("dv_count"), title: "Total DVs", subtitle: 'Sheet column: "DV NUMBER" (one per DV)', value: String(groups.length), icon: Wallet },
+        { ...cardWarning("dv_amount"), title: "Total DV Amount", subtitle: 'Sheet column: "AMOUNT" (summed per DV)', value: formatMoney(groups.reduce((s, g) => s + g.totalAmount, 0)), icon: FileText },
 
         {
           title: "Total Net",
@@ -807,8 +831,8 @@ const DisbursementTrackerPage = () => {
 
       <BulkActionBar count={selected.size} itemLabel="DV" onDelete={handleBulkDelete} onClear={clearSelection} />
 
-      {loading ? (
-        <TableSkeleton rows={6} />
+      {pageLoading ? (
+        <TableSkeleton rows={6} label={loading ? "Fetching data…" : "Comparing with the sheet…"} />
       ) : (
         <>
           <div className="bg-card border border-border rounded-xl overflow-hidden">
@@ -962,7 +986,7 @@ const DisbursementTrackerPage = () => {
         </>
       )}
 
-      {!loading && (
+      {!pageLoading && (
         <p className="text-xs text-muted-foreground mt-3">Showing {paginatedGroups.length} of {sortedGroups.length} DV group(s) — {filtered.length} record(s) total (page {currentPage} of {totalPages})</p>
       )}
 
@@ -976,8 +1000,9 @@ const DisbursementTrackerPage = () => {
         label="Disbursement Tracker"
         secondaryTable="disbursement_tracker_net"
         secondaryLabel="Net Amount (Acctg)"
-        onSynced={() => { load(); loadUnmatchedAcctgCount(); }}
+        onSynced={() => { load(); loadUnmatchedAcctgCount(); setReconcileKey((k) => k + 1); }}
       />
+      <SheetMismatchDialog open={mismatchMetric !== null} onOpenChange={(o) => { if (!o) setMismatchMetric(null); }} metric={mismatchMetric && reconcile ? reconcile.metrics[mismatchMetric] : null} data={reconcile} />
       <UnmatchedAcctgDialog open={unmatchedAcctgOpen} onOpenChange={setUnmatchedAcctgOpen} />
       <TotalNetBreakdownDialog open={netBreakdownOpen} onOpenChange={setNetBreakdownOpen} entries={filtered} />
     </AdminLayout>

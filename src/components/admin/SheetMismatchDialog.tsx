@@ -1,6 +1,6 @@
 import { AlertTriangle, ExternalLink } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "../ui/dialog";
-import type { ReconcileMetric, RaodReconciliation } from "../../lib/sheetSyncApi";
+import type { ReconcileMetric, SheetReconciliation } from "../../lib/sheetSyncApi";
 
 const money = (v: string | number) =>
   Number(v).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -12,10 +12,12 @@ export default function SheetMismatchDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   metric: ReconcileMetric | null;
-  data: RaodReconciliation | null;
+  data: SheetReconciliation | null;
 }) {
   if (!metric || !data) return null;
   const diff = Number(metric.difference);
+  const isCount = metric.unit === "count";
+  const fmt = (v: string | number) => (isCount ? Number(v).toLocaleString("en-PH", { maximumFractionDigits: 0 }) : money(v));
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl">
@@ -23,22 +25,22 @@ export default function SheetMismatchDialog({
           <DialogTitle className="flex items-center gap-2">
             <AlertTriangle className="h-4 w-4 text-amber-500" /> {metric.label} differs from the sheet
           </DialogTitle>
-          <DialogDescription>{data.year} · compared with the {data.year} Google Sheet</DialogDescription>
+          <DialogDescription>{data.year ? `${data.year} · compared with the ${data.year} Google Sheet` : "All years · compared with every linked Google Sheet"}</DialogDescription>
         </DialogHeader>
 
         <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 py-4">
           <div className="grid grid-cols-3 gap-3 text-center">
             <div className="rounded-lg border border-border p-3">
               <p className="text-[10px] font-bold uppercase text-muted-foreground">Sheet (true value)</p>
-              <p className="mt-1 text-lg font-bold text-foreground">{money(metric.sheet)}</p>
+              <p className="mt-1 text-lg font-bold text-foreground">{fmt(metric.sheet)}</p>
             </div>
             <div className="rounded-lg border border-border p-3">
               <p className="text-[10px] font-bold uppercase text-muted-foreground">System</p>
-              <p className="mt-1 text-lg font-bold text-foreground">{money(metric.system)}</p>
+              <p className="mt-1 text-lg font-bold text-foreground">{fmt(metric.system)}</p>
             </div>
             <div className="rounded-lg border border-amber-500/60 bg-amber-500/5 p-3">
               <p className="text-[10px] font-bold uppercase text-amber-500">Difference</p>
-              <p className="mt-1 text-lg font-bold text-foreground">{diff > 0 ? "+" : ""}{money(diff)}</p>
+              <p className="mt-1 text-lg font-bold text-foreground">{diff > 0 ? "+" : ""}{fmt(diff)}</p>
             </div>
           </div>
 
@@ -54,7 +56,7 @@ export default function SheetMismatchDialog({
                 <p className="text-sm font-semibold text-foreground">{reason.title}</p>
                 {reason.kind !== "hidden" && (
                   <span className="shrink-0 text-sm font-semibold text-foreground">
-                    {Number(reason.amount) > 0 ? "+" : ""}{money(reason.amount)}
+                    {Number(reason.amount) > 0 ? "+" : ""}{fmt(reason.amount)}
                   </span>
                 )}
               </div>
@@ -66,10 +68,10 @@ export default function SheetMismatchDialog({
                     <div key={`${row.sheet}-${row.row_number}`} className="flex items-center justify-between gap-3 px-3 py-2 text-xs">
                       <div className="min-w-0">
                         <p className="truncate text-foreground">
-                          Row {row.row_number} · {row.saro_no || "no SARO"}{row.ors_no ? ` · ORS ${row.ors_no}` : ""}
+                          {row.row_number ? `Row ${row.row_number} · ` : ""}{row.dv_number ? `DV ${row.dv_number}` : row.saro_no || "no SARO"}{row.ors_no ? ` · ORS ${row.ors_no}` : ""}
                         </p>
                         <p className="truncate text-muted-foreground">
-                          {row.sheet ? `Sheet ${row.sheet} · ` : ""}dated {row.date || "—"} · {money(row.amount)}
+                          {row.sheet ? `Sheet ${row.sheet} · ` : ""}{row.date ? `dated ${row.date} · ` : ""}{money(row.amount)}
                         </p>
                       </div>
                       {row.link && (
