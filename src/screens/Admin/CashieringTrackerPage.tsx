@@ -607,7 +607,7 @@ const CashieringTrackerPage = () => {
         </div>
       </div>
 
-      <KpiStrip cards={[
+      <KpiStrip loading={loading} cards={[
         { title: "Total DVs", subtitle: 'Sheet column: "DV NUMBER" (row count)', value: String(filtered.length), icon: FileText },
         { title: "Total Net Amount", subtitle: 'Sheet column: "NET AMOUNT OF DV"', value: formatMoney(totalNetAmount), icon: Wallet },
         { title: "Paid", subtitle: 'Sheet columns: "DATE PAID ADA/CHECK" or "STATUS OF DOCUMENTS" = Complete', value: String(paidCount), icon: CheckCircle2 },

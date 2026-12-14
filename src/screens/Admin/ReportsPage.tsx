@@ -766,7 +766,7 @@ function ReportTab({ config }: { config: ReportConfig }) {
         ))}
       </div>
 
-      <KpiStrip cards={[
+      <KpiStrip loading={loading} cards={[
         { title: "Total Entries", subtitle: "Saved report entries (row count)", value: String(filtered.length), icon: Search },
         { title: "Total Amount", subtitle: "Sum of the entries' amounts", value: `₱${formatMoney(total)}`, icon: Download },
         { title: "Periods", subtitle: "Distinct report periods", value: String(periods), icon: Archive },

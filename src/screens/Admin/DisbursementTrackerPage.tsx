@@ -780,7 +780,7 @@ const DisbursementTrackerPage = () => {
       {/* Amount is a whole-DV value, while Net is preserved per source ORS
           line. This keeps the DV count/Amount grouped without dropping the
           Net breakdown recorded in the working sheet. */}
-      <KpiStrip cards={[
+      <KpiStrip loading={loading} cards={[
         { title: "Total DVs", subtitle: 'Sheet column: "DV NUMBER" (one per DV)', value: String(groups.length), icon: Wallet },
         { title: "Total DV Amount", subtitle: 'Sheet column: "AMOUNT" (summed per DV)', value: formatMoney(groups.reduce((s, g) => s + g.totalAmount, 0)), icon: FileText },
 

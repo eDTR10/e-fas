@@ -14,8 +14,10 @@ export interface KpiCardData {
   onClick?: () => void;
 }
 
-export default function KpiStrip({ cards, leading, trailing, gridClassName }: {
+export default function KpiStrip({ cards, leading, trailing, gridClassName, loading }: {
   cards: KpiCardData[];
+  // While the page's data is still being fetched: show a "Fetching data…" placeholder instead of 0.00 totals.
+  loading?: boolean;
   // An extra card shown first, in the same row as the KPI cards (e.g. a "by linked sheet" breakdown).
   leading?: ReactNode;
   // An extra card shown last, in the same row.
@@ -50,8 +52,15 @@ export default function KpiStrip({ cards, leading, trailing, gridClassName }: {
                 <Icon className="w-5 h-5 sm:w-4 sm:h-4" />
               </span>
             </div>
-            <p className="text-2xl font-bold text-foreground break-words sm:text-xl">{card.value}</p>
-            {card.caption && (
+            {loading ? (
+              <p className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
+                <span className="h-4 w-4 animate-spin rounded-full border-2 border-primary/30 border-t-primary" />
+                Fetching data…
+              </p>
+            ) : (
+              <p className="text-2xl font-bold text-foreground break-words sm:text-xl">{card.value}</p>
+            )}
+            {!loading && card.caption && (
               <p className={`pt-3 text-xs font-medium sm:pt-1.5 ${card.captionTone === "warning" ? "text-destructive" : "text-foreground"}`}>
                 {card.caption}
               </p>

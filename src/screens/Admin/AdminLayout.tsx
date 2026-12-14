@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
+import DiscrepancySnackbar from "../../components/admin/DiscrepancySnackbar";
 import {
   LayoutDashboard,
   ScrollText,
@@ -321,6 +322,7 @@ const AdminLayout = ({ title, subtitle, children }: AdminLayoutProps) => {
           {children}
         </main>
       </div>
+      <DiscrepancySnackbar />
     </div>
   );
 };

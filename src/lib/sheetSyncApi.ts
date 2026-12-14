@@ -87,10 +87,24 @@ export interface SheetSyncSourceResult {
   row_count: number;
 }
 
+// A sync finding that points at one sheet row (a typo'd date, a hidden row...), with a link that opens it.
+export interface SyncIssue {
+  kind: string;
+  source: string;
+  row_number: number;
+  saro_no?: string;
+  ors_no?: string;
+  amount?: string;
+  title: string;
+  reason: string;
+  link: string;
+}
+
 export interface SheetSyncResult {
   table: SyncTable;
   sources: SheetSyncSourceResult[];
   warnings: string[];
+  issues?: SyncIssue[];
   result: {
     created?: number;
     updated?: number;
@@ -110,6 +124,7 @@ export interface SheetSyncPreview {
   dry_run: true;
   sources: SheetSyncSourceResult[];
   warnings: string[];
+  issues?: SyncIssue[];
   // Flat rows for most tables; SARO groups (header + line items) for received_saro.
   // Each carries `sync_status`, and `changed_fields` when it is an update.
   rows: (Record<string, unknown> & { sync_status?: SyncRowStatus; changed_fields?: string[] })[];

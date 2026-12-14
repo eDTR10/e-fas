@@ -33,8 +33,12 @@ export const StatCardsSkeleton = () => (
 );
 
 /** Table with rows */
-export const TableSkeleton = ({ rows = 6 }: { rows?: number }) => (
+export const TableSkeleton = ({ rows = 6, label = "Fetching data…" }: { rows?: number; label?: string }) => (
   <div className="bg-card border border-border rounded-xl overflow-hidden">
+    <div className="flex items-center justify-center gap-2 px-5 py-3 border-b border-border text-sm font-medium text-muted-foreground" role="status">
+      <span className="h-4 w-4 animate-spin rounded-full border-2 border-primary/30 border-t-primary" />
+      {label}
+    </div>
     {/* Header */}
     <div className="px-5 py-4 border-b border-border flex gap-4">
       <Skeleton className="h-4 flex-1" />

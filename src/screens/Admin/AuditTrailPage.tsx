@@ -192,7 +192,7 @@ const AuditTrailPage = () => {
         </select>
       </div>
 
-      <KpiStrip cards={[
+      <KpiStrip loading={loading} cards={[
         { title: "Total Actions", subtitle: "Audit log entries (not from a sheet)", value: String(filtered.length), icon: ClipboardList },
         { title: "Created", subtitle: "Action = CREATE", value: String(filtered.filter((l) => l.action === "CREATE").length), icon: FilePlus },
         { title: "Updated", subtitle: "Action = UPDATE", value: String(filtered.filter((l) => l.action === "UPDATE").length), icon: FileEdit },

@@ -77,6 +77,8 @@ export default function DateRangeFilterBar({
         className="rounded-lg border border-border bg-background px-2.5 py-1.5 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
       >
         <option value="all">All Years</option>
+        {/* The selected year stays an option while the year list is still loading, so the box never reads "All Years" by mistake. */}
+        {year !== "all" && !availableYears.includes(Number(year)) && <option value={year}>{year}</option>}
         {availableYears.map((y) => <option key={y} value={y}>{y}</option>)}
       </select>
 

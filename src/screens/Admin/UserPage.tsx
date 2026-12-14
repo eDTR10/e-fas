@@ -360,7 +360,7 @@ const UserPage = () => {
         </div>
       </div>
 
-      <KpiStrip cards={[
+      <KpiStrip loading={loading} cards={[
         { title: "Total Users", subtitle: "User accounts (not from a sheet)", value: String(filtered.length), icon: Users },
         { title: "Active", subtitle: "Account status = active", value: String(filtered.filter((u) => u.is_active).length), icon: ShieldCheck },
         { title: "Inactive", subtitle: "Account status = inactive", value: String(filtered.filter((u) => !u.is_active).length), icon: UserX },

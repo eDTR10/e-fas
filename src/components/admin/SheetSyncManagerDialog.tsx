@@ -20,6 +20,7 @@ import {
   DialogTitle,
 } from "../ui/dialog";
 import { sheetSyncApi, SheetSyncPreview, SheetSyncSource, SyncTable } from "../../lib/sheetSyncApi";
+import { reportIssues } from "../../lib/issueToasts";
 import { confirmPreviewRows, PreviewRow, supportsSyncPreview } from "../../lib/sheetSyncPreview";
 import { SheetSyncPreviewPanel } from "./SheetSyncPreviewPanel";
 
@@ -501,6 +502,7 @@ export function SheetSyncManagerDialog({
           onSynced?.();
           return;
         }
+        reportIssues(result.issues);
         setPreview(result);
         setIncluded(new Set(
           result.rows
@@ -530,6 +532,7 @@ export function SheetSyncManagerDialog({
         if (r.updated !== undefined) counts.push(`${r.updated} updated`);
         if (r.linked !== undefined) counts.push(`${r.linked} linked`);
         if (r.cluster_updated) counts.push(`${r.cluster_updated} assigned to MDS Regular`);
+        reportIssues(result.issues);
         warningCount += result.warnings.length;
         warnings.push(...result.warnings.map((message) => ({ source: label, message })));
       }

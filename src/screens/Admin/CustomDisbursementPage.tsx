@@ -865,7 +865,7 @@ const CustomDisbursementPage = () => {
       )}
 
       {!loading && (
-        <KpiStrip cards={[
+        <KpiStrip loading={loading} cards={[
           {
             title: "Total for the month",
             subtitle: 'Sheet columns: "NTCA" / "NCA" amount of the month tab',

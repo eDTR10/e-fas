@@ -792,7 +792,7 @@ const RaodPage = () => {
       </div>
 
       {/* KPI Strip */}
-      <KpiStrip cards={[
+      <KpiStrip loading={loading} cards={[
         { title: "Total Allotment", value: formatMoney(filtered.reduce((s, x) => s + Number(x.amount_of_allotment || 0), 0)), subtitle: 'Sheet column: "Amount of Allotment"', icon: FileText },
         { title: "Total Obligated", subtitle: 'Sheet column: "Obligated Amount"', value: formatMoney(filtered.reduce((s, x) => s + Number(x.obligated_amount || 0), 0)), icon: Wallet },
         { title: "Total Disbursed", subtitle: 'Sheet columns: "Cash" + "Non TRA"', value: formatMoney(filtered.reduce((s, x) => s + Number(x.cash || 0) + Number(x.non_tra || 0), 0)), icon: Scale },

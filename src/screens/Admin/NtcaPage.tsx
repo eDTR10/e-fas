@@ -791,7 +791,7 @@ const NtcaPage = () => {
       </div>
 
       {/* KPI Strip */}
-      <KpiStrip cards={[
+      <KpiStrip loading={loading} cards={[
         {
           title: "Total NTCA",
           subtitle: 'Sheet column: "NTCA NO." (row count)',
