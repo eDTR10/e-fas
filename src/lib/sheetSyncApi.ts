@@ -130,6 +130,42 @@ export interface SheetSyncPreview {
   rows: (Record<string, unknown> & { sync_status?: SyncRowStatus; changed_fields?: string[] })[];
 }
 
+export interface ReconcileRow {
+  row_number: number;
+  saro_no: string;
+  ors_no: string;
+  date: string | null;
+  amount: string;
+  sheet: string;
+  hint: string;
+  link: string;
+}
+
+export interface ReconcileReason {
+  kind: "pulled_in" | "left_out" | "hidden" | "not_synced";
+  title: string;
+  reason: string;
+  amount: string;
+  count: number;
+  rows: ReconcileRow[];
+}
+
+export interface ReconcileMetric {
+  label: string;
+  sheet: string;
+  system: string;
+  difference: string;
+  matches: boolean;
+  reasons: ReconcileReason[];
+}
+
+// The system's RAOD totals for one year next to the Google Sheet's, and why they differ.
+export interface RaodReconciliation {
+  year: number;
+  sheets: { label: string; year: number | null; rows: number; link: string }[];
+  metrics: Record<"allotment" | "obligated" | "disbursed" | "unobligated", ReconcileMetric>;
+}
+
 export const sheetSyncApi = {
   list: async (table?: SyncTable): Promise<SheetSyncSource[]> => {
     const { data } = await api.get<SheetSyncSource[]>(`${BASE}/`, { params: { table } });
@@ -153,6 +189,11 @@ export const sheetSyncApi = {
   // Fetch + parse every configured sheet exactly like a sync, but write nothing.
   preview: async (table: SyncTable): Promise<SheetSyncPreview> => {
     const { data } = await api.post<SheetSyncPreview>(`${BASE}/sync/`, { table, dry_run: "true" });
+    return data;
+  },
+
+  raodReconcile: async (year: number): Promise<RaodReconciliation> => {
+    const { data } = await api.get<RaodReconciliation>(`${BASE}/raod_reconcile/`, { params: { year } });
     return data;
   },
 

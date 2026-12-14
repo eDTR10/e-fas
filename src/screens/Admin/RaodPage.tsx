@@ -18,8 +18,9 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
 } from "../../components/ui/dialog";
 import { raodApi, SARO, RaodImportRow } from "../../lib/raodApi";
-import { sheetSyncApi } from "../../lib/sheetSyncApi";
 import { SheetSyncManagerDialog } from "../../components/admin/SheetSyncManagerDialog";
+import SheetMismatchDialog from "../../components/admin/SheetMismatchDialog";
+import { sheetSyncApi, type RaodReconciliation } from "../../lib/sheetSyncApi";
 import { papApi, classTypeApi, fundSourceApi, objectCodeApi, PAP, ClassType, FundSource, ObjectCode } from "../../lib/referenceDataApi";
 import { Pagination } from "../../components/ui/pagination";
 import { RaodDetailDialog } from "../../components/admin/detail/RaodDetailDialog";
@@ -554,6 +555,24 @@ const RaodPage = () => {
     clear: clearDateFilters, inRangeByFirstDate, hasActiveDateFilter,
   } = useDateRangeFilter(availableYears);
 
+  // The year's totals next to the Google Sheet's. Fetched in the background (it reads the sheets) once a whole
+  // year is picked; a card whose figure differs turns amber and explains why when tapped.
+  const [reconcile, setReconcile] = useState<RaodReconciliation | null>(null);
+  const [reconcileKey, setReconcileKey] = useState(0);
+  const [mismatchMetric, setMismatchMetric] = useState<"allotment" | "obligated" | "disbursed" | "unobligated" | null>(null);
+  useEffect(() => {
+    if (year === "all" || quarter !== "all") { setReconcile(null); return; }
+    let cancelled = false;
+    sheetSyncApi.raodReconcile(Number(year))
+      .then((data) => { if (!cancelled) setReconcile(data); })
+      .catch(() => { if (!cancelled) setReconcile(null); }); // the sheet can't be read right now: show no warnings
+    return () => { cancelled = true; };
+  }, [year, quarter, reconcileKey]);
+  const cardWarning = (metric: "allotment" | "obligated" | "disbursed" | "unobligated") => {
+    const m = reconcile?.metrics[metric];
+    return m && !m.matches ? { warning: true, onClick: () => setMismatchMetric(metric) } : {};
+  };
+
   const clearFilters = () => {
     clearDateFilters(); setPapFilter(""); setFundTypeFilter(""); setSearch(""); setCurrentPage(1);
   };
@@ -793,10 +812,10 @@ const RaodPage = () => {
 
       {/* KPI Strip */}
       <KpiStrip loading={loading} cards={[
-        { title: "Total Allotment", value: formatMoney(filtered.reduce((s, x) => s + Number(x.amount_of_allotment || 0), 0)), subtitle: 'Sheet column: "Amount of Allotment"', icon: FileText },
-        { title: "Total Obligated", subtitle: 'Sheet column: "Obligated Amount"', value: formatMoney(filtered.reduce((s, x) => s + Number(x.obligated_amount || 0), 0)), icon: Wallet },
-        { title: "Total Disbursed", subtitle: 'Sheet columns: "Cash" + "Non TRA"', value: formatMoney(filtered.reduce((s, x) => s + Number(x.cash || 0) + Number(x.non_tra || 0), 0)), icon: Scale },
-        { title: "Unobligated", subtitle: 'Sheet column: "Balance"', value: formatMoney(filtered.reduce((s, x) => s + Number(x.balance || 0), 0)), icon: FileText },
+        { ...cardWarning("allotment"), title: "Total Allotment", value: formatMoney(filtered.reduce((s, x) => s + Number(x.amount_of_allotment || 0), 0)), subtitle: 'Sheet column: "Amount of Allotment"', icon: FileText },
+        { ...cardWarning("obligated"), title: "Total Obligated", subtitle: 'Sheet column: "Obligated Amount"', value: formatMoney(filtered.reduce((s, x) => s + Number(x.obligated_amount || 0), 0)), icon: Wallet },
+        { ...cardWarning("disbursed"), title: "Total Disbursed", subtitle: 'Sheet columns: "Cash" + "Non TRA"', value: formatMoney(filtered.reduce((s, x) => s + Number(x.cash || 0) + Number(x.non_tra || 0), 0)), icon: Scale },
+        { ...cardWarning("unobligated"), title: "Unobligated", subtitle: 'Sheet column: "Balance"', value: formatMoney(filtered.reduce((s, x) => s + Number(x.balance || 0), 0)), icon: FileText },
       ]} />
 
       <BulkActionBar count={selected.size} itemLabel="RAOD record" onDelete={handleBulkDelete} onClear={clearSelection} />
@@ -1089,7 +1108,8 @@ const RaodPage = () => {
         objectCodeList={objectCodeList}
       />
       <RaodImportDialog open={importOpen} onOpenChange={setImportOpen} onImported={load} />
-      <SheetSyncManagerDialog open={sheetSetupOpen} autoPreview={sheetSyncAuto} onOpenChange={setSheetSetupOpen} table="raod" label="RAOD" onSynced={load} />
+      <SheetSyncManagerDialog open={sheetSetupOpen} autoPreview={sheetSyncAuto} onOpenChange={setSheetSetupOpen} table="raod" label="RAOD" onSynced={() => { load(); setReconcileKey((k) => k + 1); }} />
+      <SheetMismatchDialog open={mismatchMetric !== null} onOpenChange={(o) => { if (!o) setMismatchMetric(null); }} metric={mismatchMetric && reconcile ? reconcile.metrics[mismatchMetric] : null} data={reconcile} />
       <RaodDetailDialog saro={viewing} open={!!viewing} onOpenChange={(open) => !open && setViewing(null)} />
       <RaodGroupDetailDialog
         group={groups.find((g) => g.key === viewingGroup) || null}

@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { LucideIcon } from "lucide-react";
+import { AlertTriangle, type LucideIcon } from "lucide-react";
 
 // One KPI card — mirrors the Dashboard's stat-card markup exactly so a KPI
 // strip on a list page reads as the same design system, not a foreign widget.
@@ -12,6 +12,8 @@ export interface KpiCardData {
   captionTone?: "muted" | "warning";
   icon: LucideIcon;
   onClick?: () => void;
+  // The figure disagrees with the source sheet: the card turns amber and (with onClick) explains why when tapped.
+  warning?: boolean;
 }
 
 export default function KpiStrip({ cards, leading, trailing, gridClassName, loading }: {
@@ -39,7 +41,7 @@ export default function KpiStrip({ cards, leading, trailing, gridClassName, load
             role={clickable ? "button" : undefined}
             tabIndex={clickable ? 0 : undefined}
             onKeyDown={clickable ? (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); card.onClick!(); } } : undefined}
-            className={`bg-card border border-border rounded-xl p-5 mb-4 grid [grid-row:span_3] [grid-template-rows:subgrid] sm:p-4 hover:border-primary/40 transition-colors ${clickable ? "cursor-pointer" : ""}`}
+            className={`bg-card border border-border rounded-xl p-5 mb-4 grid [grid-row:span_3] [grid-template-rows:subgrid] sm:p-4 transition-colors ${card.warning ? "border-amber-500/70 bg-amber-500/5 hover:border-amber-500" : "hover:border-primary/40"} ${clickable ? "cursor-pointer" : ""}`}
           >
             <div className="flex items-start justify-between gap-2 pb-3 sm:pb-1.5">
               <div className="min-w-0">
@@ -48,8 +50,8 @@ export default function KpiStrip({ cards, leading, trailing, gridClassName, load
                   <p className="mt-0.5 text-[10px] italic leading-tight text-muted-foreground/70">{card.subtitle}</p>
                 )}
               </div>
-              <span className="p-2 rounded-lg bg-primary/10 text-primary shrink-0 sm:p-1.5">
-                <Icon className="w-5 h-5 sm:w-4 sm:h-4" />
+              <span className={`p-2 rounded-lg shrink-0 sm:p-1.5 ${card.warning ? "bg-amber-500/15 text-amber-500" : "bg-primary/10 text-primary"}`}>
+                {card.warning ? <AlertTriangle className="w-5 h-5 sm:w-4 sm:h-4" /> : <Icon className="w-5 h-5 sm:w-4 sm:h-4" />}
               </span>
             </div>
             {loading ? (
@@ -60,7 +62,10 @@ export default function KpiStrip({ cards, leading, trailing, gridClassName, load
             ) : (
               <p className="text-2xl font-bold text-foreground break-words sm:text-xl">{card.value}</p>
             )}
-            {!loading && card.caption && (
+            {!loading && card.warning && (
+              <p className="pt-3 text-xs font-medium text-amber-500 sm:pt-1.5">Differs from the sheet — tap to see why</p>
+            )}
+            {!loading && !card.warning && card.caption && (
               <p className={`pt-3 text-xs font-medium sm:pt-1.5 ${card.captionTone === "warning" ? "text-destructive" : "text-foreground"}`}>
                 {card.caption}
               </p>
