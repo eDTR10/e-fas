@@ -2,6 +2,8 @@ import { labelPapOptions } from "../../lib/papLabel";
 import { DisbursementBreakdownDialog } from "../../components/admin/DisbursementBreakdownDialog";
 import { BulkTagSarosDialog } from "../../components/admin/BulkTagSarosDialog";
 import { isCancelledRequest, OPERATION_CANCELLED_MESSAGE } from "../../lib/operationProgress";
+import SheetMismatchDialog from "../../components/admin/SheetMismatchDialog";
+import { sheetSyncApi, SheetReconciliation } from "../../lib/sheetSyncApi";
 import { useEffect, useMemo, useState } from "react";
 import {
   ChevronDown, ChevronRight, AlertTriangle, Plus, Pencil, Trash2, Search, ListTree, ListPlus,
@@ -489,6 +491,20 @@ const NtcaBalancePage = () => {
 
   useEffect(() => { receivedSaroApi.list({}).then(setSaroList); }, []);
 
+  // Each quarter's NTCA Received / Disbursements against the Monitoring of NTCA Balance sheet (Regular / Special tab).
+  const [reconcile, setReconcile] = useState<SheetReconciliation | null>(null);
+  const [mismatchMetric, setMismatchMetric] = useState<string | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    setReconcile(null);
+    if (year === "all") return;
+    sheetSyncApi.ntcaBalanceReconcile(year, fundCluster)
+      .then((d) => { if (!cancelled) setReconcile(d); })
+      .catch(() => { if (!cancelled) setReconcile(null); });
+    return () => { cancelled = true; };
+  }, [year, fundCluster]);
+  const mismatches = reconcile ? Object.entries(reconcile.metrics).filter(([, m]) => !m.matches) : [];
+
   const openAddCategory = () => { setEditingCategory(null); setCategoryFormOpen(true); };
   const openEditCategory = (cat: NtcaBalanceCategoryReport) => { setEditingCategory(cat); setCategoryFormOpen(true); };
 
@@ -720,6 +736,21 @@ const NtcaBalancePage = () => {
 
       <BulkActionBar count={selected.size} itemLabel="SARO row" onDelete={handleBulkDelete} onClear={clearSelection} />
 
+      {mismatches.length > 0 && (
+        <div className="mb-4 rounded-lg border border-amber-500/50 bg-amber-500/10 px-4 py-3">
+          <p className="flex items-center gap-2 text-sm font-semibold text-amber-600 dark:text-amber-400">
+            <AlertTriangle className="h-4 w-4" /> {mismatches.length} value{mismatches.length === 1 ? "" : "s"} differ from the sheet — tap one to see why and where to go
+          </p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {mismatches.map(([key, m]) => (
+              <button key={key} onClick={() => setMismatchMetric(key)}
+                className="rounded-md border border-amber-500/60 px-2.5 py-1 text-xs font-medium text-amber-700 hover:bg-amber-500/20 dark:text-amber-300">
+                {m.label}: {Number(m.difference) > 0 ? "+" : ""}{Number(m.difference).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       {loading ? (
         <TableSkeleton rows={8} />
       ) : !report || report.categories.length === 0 ? (
@@ -993,6 +1024,7 @@ const NtcaBalancePage = () => {
         clusterLabel={FUND_CLUSTER_TABS.find((t) => t.value === fundCluster)?.label ?? fundCluster}
         onDone={load}
       />
+      <SheetMismatchDialog open={mismatchMetric !== null} onOpenChange={(o) => { if (!o) setMismatchMetric(null); }} metric={mismatchMetric && reconcile ? reconcile.metrics[mismatchMetric] : null} data={reconcile} />
       <DisbursementBreakdownDialog saroNo={breakdownSaro} year={year} onOpenChange={(open) => !open && setBreakdownSaro(null)} />
       <CategoryTaggingOverviewDialog
         open={overviewOpen} onOpenChange={setOverviewOpen}

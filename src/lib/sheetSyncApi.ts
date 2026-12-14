@@ -202,6 +202,18 @@ export const sheetSyncApi = {
     return data;
   },
 
+  // NTCA Received: count and amount vs the received-NTCA sheet.
+  ntcaReceivedReconcile: async (year: number | "all"): Promise<SheetReconciliation> => {
+    const { data } = await api.get<SheetReconciliation>(`${BASE}/ntca_received_reconcile/`, { params: { year } });
+    return data;
+  },
+
+  // NTCA Balance: each quarter's NTCA Received / Disbursements vs the Monitoring of NTCA Balance sheet.
+  ntcaBalanceReconcile: async (year: number | "all", fundCluster: string): Promise<SheetReconciliation> => {
+    const { data } = await api.get<SheetReconciliation>(`${BASE}/ntca_balance_reconcile/`, { params: { year, fund_cluster: fundCluster } });
+    return data;
+  },
+
   raodReconcile: async (year: number): Promise<RaodReconciliation> => {
     const { data } = await api.get<RaodReconciliation>(`${BASE}/raod_reconcile/`, { params: { year } });
     return data;

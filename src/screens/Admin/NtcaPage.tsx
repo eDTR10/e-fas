@@ -5,6 +5,8 @@ import {
   FileText, AlertTriangle, Settings, Scale, ChevronDown, ChevronRight,
 } from "lucide-react";
 import KpiStrip from "../../components/ui/kpi-strip";
+import SheetMismatchDialog from "../../components/admin/SheetMismatchDialog";
+import { sheetSyncApi, SheetReconciliation } from "../../lib/sheetSyncApi";
 import Swal from "sweetalert2";
 import AdminLayout from "./AdminLayout";
 import { TableSkeleton } from "./Skeleton";
@@ -30,7 +32,6 @@ import { CategoryChip } from "../../components/ui/category-chip";
 import { useTableSort, matchesColumnFilters } from "../../lib/useTableSort";
 import { SortFilterHeader } from "../../components/ui/sortable-header";
 import { SheetSyncManagerDialog } from "../../components/admin/SheetSyncManagerDialog";
-import { sheetSyncApi } from "../../lib/sheetSyncApi";
 
 // ── form value shape (everything as strings — that's what inputs give us) ──
 interface NtcaForm {
@@ -537,6 +538,24 @@ const NtcaPage = () => {
     clear: clearDateFilters, inRange, hasActiveDateFilter,
   } = useDateRangeFilter(availableYears);
 
+  // NTCA count / amount next to the received-NTCA sheet's; a card that differs turns amber and explains why when tapped.
+  const [reconcile, setReconcile] = useState<SheetReconciliation | null>(null);
+  const [reconcileKey, setReconcileKey] = useState(0);
+  const [mismatchMetric, setMismatchMetric] = useState<string | null>(null);
+  useEffect(() => {
+    const wholeYear = quarter === "all" && (year !== "all" || (!dateFrom && !dateTo));
+    if (!wholeYear) { setReconcile(null); return; }
+    let cancelled = false;
+    sheetSyncApi.ntcaReceivedReconcile(year === "all" ? "all" : Number(year))
+      .then((d) => { if (!cancelled) setReconcile(d); })
+      .catch(() => { if (!cancelled) setReconcile(null); });
+    return () => { cancelled = true; };
+  }, [year, quarter, dateFrom, dateTo, reconcileKey]);
+  const cardWarning = (metric: string) => {
+    const m = reconcile?.metrics[metric];
+    return m && !m.matches ? { warning: true, onClick: () => setMismatchMetric(metric) } : {};
+  };
+
   const [fundClusterFilter, setFundClusterFilter] = useState<FundCluster | "unclassified" | "">("");
   const [bulkFundCluster, setBulkFundCluster] = useState<FundCluster>("mds_regular");
   const [settingFundCluster, setSettingFundCluster] = useState(false);
@@ -793,13 +812,14 @@ const NtcaPage = () => {
       {/* KPI Strip */}
       <KpiStrip loading={loading} cards={[
         {
+          ...cardWarning("ntca_count"),
           title: "Total NTCA",
           subtitle: 'Sheet column: "NTCA NO." (row count)',
           value: String(filtered.length),
           caption: filtered.length === entries.length ? undefined : `of ${entries.length} loaded`,
           icon: Scale,
         },
-        { title: "Total NTCA Amount", subtitle: 'Sheet column: "NTCA AMOUNT"', value: formatMoney(filtered.reduce((s, x) => s + Number(x.amount || 0), 0)), icon: FileText },
+        { ...cardWarning("ntca_amount"), title: "Total NTCA Amount", subtitle: 'Sheet column: "NTCA AMOUNT"', value: formatMoney(filtered.reduce((s, x) => s + Number(x.amount || 0), 0)), icon: FileText },
         { title: "Linked to SARO", subtitle: 'Sheet column: "SARO NO." matched to Received SARO', value: String(filtered.filter((x) => x.saro_no && saroById.has(x.saro_no)).length), caption: `${filtered.length} total`, icon: Link2 },
         { title: "Unlinked NTCA", subtitle: 'Sheet column: "SARO NO." with no match', value: String(filtered.filter((x) => !x.saro_no || !saroById.has(x.saro_no)).length), icon: Link2Off },
       ]} />
@@ -942,7 +962,8 @@ const NtcaPage = () => {
         open={!!viewing}
         onOpenChange={(open) => !open && setViewing(null)}
       />
-      <SheetSyncManagerDialog open={sheetSetupOpen} autoPreview={sheetSyncAuto} onOpenChange={setSheetSetupOpen} table="received_ntca" label="Received NTCA" onSynced={load} />
+      <SheetSyncManagerDialog open={sheetSetupOpen} autoPreview={sheetSyncAuto} onOpenChange={setSheetSetupOpen} table="received_ntca" label="Received NTCA" onSynced={() => { load(); setReconcileKey((k) => k + 1); }} />
+    <SheetMismatchDialog open={mismatchMetric !== null} onOpenChange={(o) => { if (!o) setMismatchMetric(null); }} metric={mismatchMetric && reconcile ? reconcile.metrics[mismatchMetric] : null} data={reconcile} />
     </AdminLayout>
   );
 };
