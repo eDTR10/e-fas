@@ -26,10 +26,12 @@ const quarterRange = (year: number, quarter: 1 | 2 | 3 | 4): [string, string] =>
 // control used on the Dashboard, reused wherever a page needs the same
 // filtering behavior against its own record dates.
 export function useDateRangeFilter(availableYears: number[]) {
-  const [year, setYearState] = useState<string>("all");
+  // Pages open on the current year (its Jan 1 - Dec 31 range); "Clear filters" still widens to all years.
+  const [defaultFrom, defaultTo] = yearRange(new Date().getFullYear());
+  const [year, setYearState] = useState<string>(String(new Date().getFullYear()));
   const [quarter, setQuarterState] = useState<Quarter>("all");
-  const [dateFrom, setDateFromState] = useState("");
-  const [dateTo, setDateToState] = useState("");
+  const [dateFrom, setDateFromState] = useState(defaultFrom);
+  const [dateTo, setDateToState] = useState(defaultTo);
 
   const applyQuarter = useCallback((q: Quarter) => {
     setQuarterState(q);

@@ -141,6 +141,12 @@ export const sheetSyncApi = {
     return data;
   },
 
+  // After a confirmed RAOD sync: removes stored rows the sheets no longer contain, so totals equal the sheet's.
+  pruneStale: async (table: SyncTable): Promise<{ removed: number }> => {
+    const { data } = await api.post<{ removed: number }>(`${BASE}/prune_stale/`, { table });
+    return data;
+  },
+
   // Stamp "last synced" on the table's sources after a confirmed preview.
   markSynced: async (table: SyncTable): Promise<void> => {
     await api.post(`${BASE}/mark_synced/`, { table });
