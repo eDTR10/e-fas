@@ -1,6 +1,6 @@
 import { labelPapOptions } from "../../lib/papLabel";
 import { isCancelledRequest, OPERATION_CANCELLED_MESSAGE } from "../../lib/operationProgress";
-import { useEffect, useMemo, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import {
   Search, Plus, Upload, Trash2, Pencil, Archive, ArchiveRestore, Link2, Link2Off,
   FileText, Wallet, Scale, ChevronDown, ChevronRight, AlertTriangle, Settings,
@@ -589,8 +589,10 @@ const RaodPage = () => {
     clearDateFilters(); setPapFilter(""); setFundTypeFilter(""); setSearch(""); setCurrentPage(1);
   };
 
+  // Typing in the search box stays responsive: the 5,000-row filter + regrouping runs a beat behind the keystrokes.
+  const deferredSearch = useDeferredValue(search);
   const filtered = useMemo(() => {
-    const q = search.toLowerCase();
+    const q = deferredSearch.toLowerCase();
     return entries.filter((s) => {
       if (!inRangeByFirstDate(s.date_of_obligation, s.date_of_saro)) return false;
       if (papFilter && s.pap_code !== papFilter) return false;
@@ -604,12 +606,24 @@ const RaodPage = () => {
         s.ors_no.toLowerCase().includes(q)
       );
     });
-  }, [entries, search, papFilter, fundTypeFilter, inRangeByFirstDate]);
+  }, [entries, deferredSearch, papFilter, fundTypeFilter, inRangeByFirstDate]);
 
   // RAOD entries aren't linked server-side, but many share a SARO No. —
   // group them client-side so the table reads as one accordion row per
   // SARO No. (mirroring how Received SARO already groups its line items).
   const groups = useMemo(() => groupRaodEntries(filtered), [filtered]);
+
+  // The four KPI totals, summed once per filter change rather than on every render.
+  const kpi = useMemo(() => {
+    let allotment = 0, obligated = 0, disbursed = 0, balance = 0;
+    for (const x of filtered) {
+      allotment += Number(x.amount_of_allotment || 0);
+      obligated += Number(x.obligated_amount || 0);
+      disbursed += Number(x.cash || 0) + Number(x.non_tra || 0);
+      balance += Number(x.balance || 0);
+    }
+    return { allotment, obligated, disbursed, balance };
+  }, [filtered]);
 
   // One level up: bucket those SARO-No. groups by PAP/Project, so the table
   // reads as PAP → SARO No. → Object Code → entry.
@@ -824,10 +838,10 @@ const RaodPage = () => {
 
       {/* KPI Strip */}
       <KpiStrip loading={pageLoading} cards={[
-        { ...cardWarning("allotment"), title: "Total Allotment", value: formatMoney(filtered.reduce((s, x) => s + Number(x.amount_of_allotment || 0), 0)), subtitle: 'Sheet column: "Amount of Allotment"', icon: FileText },
-        { ...cardWarning("obligated"), title: "Total Obligated", subtitle: 'Sheet column: "Obligated Amount"', value: formatMoney(filtered.reduce((s, x) => s + Number(x.obligated_amount || 0), 0)), icon: Wallet },
-        { ...cardWarning("disbursed"), title: "Total Disbursed", subtitle: 'Sheet columns: "Cash" + "Non TRA"', value: formatMoney(filtered.reduce((s, x) => s + Number(x.cash || 0) + Number(x.non_tra || 0), 0)), icon: Scale },
-        { ...cardWarning("unobligated"), title: "Unobligated", subtitle: 'Sheet column: "Balance"', value: formatMoney(filtered.reduce((s, x) => s + Number(x.balance || 0), 0)), icon: FileText },
+        { ...cardWarning("allotment"), title: "Total Allotment", value: formatMoney(kpi.allotment), subtitle: 'Sheet column: "Amount of Allotment"', icon: FileText },
+        { ...cardWarning("obligated"), title: "Total Obligated", subtitle: 'Sheet column: "Obligated Amount"', value: formatMoney(kpi.obligated), icon: Wallet },
+        { ...cardWarning("disbursed"), title: "Total Disbursed", subtitle: 'Sheet columns: "Cash" + "Non TRA"', value: formatMoney(kpi.disbursed), icon: Scale },
+        { ...cardWarning("unobligated"), title: "Unobligated", subtitle: 'Sheet column: "Balance"', value: formatMoney(kpi.balance), icon: FileText },
       ]} />
 
       <BulkActionBar count={selected.size} itemLabel="RAOD record" onDelete={handleBulkDelete} onClear={clearSelection} />

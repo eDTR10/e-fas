@@ -1,4 +1,4 @@
-import axios from "axios";
+import axios, { type AxiosRequestConfig, type AxiosResponse } from "axios";
 import {
   finishTrackedOperation,
   getTrackedOperationLabel,
@@ -17,6 +17,29 @@ const api = axios.create({
     "Content-Type": "application/json",
   },
 });
+
+// ── Shared GET cache ──────────────────────────────────────────────────────
+// Every page loads the same big lists (RAOD, SARO, NTCA, Disbursement Tracker, PAPs…). Cache them in memory so a list
+// the Dashboard (or any page) already fetched is reused instantly when you navigate, instead of downloading it again.
+// Any write (POST/PUT/PATCH/DELETE) clears the whole cache, so a sync, import or edit is always followed by fresh data.
+// Entries also expire after a few minutes, and a refresh of the browser tab starts empty (the server's own cache and
+// ETag/304 keep that reload fast).
+const GET_CACHE_TTL_MS = 5 * 60 * 1000;
+const NEVER_CACHE = /report|reconcile|breakdown|preview|tabs|export|progress/i;
+const getCache = new Map<string, { at: number; response: AxiosResponse }>();
+const getInflight = new Map<string, Promise<AxiosResponse>>();
+
+export function clearApiCache() {
+  getCache.clear();
+  getInflight.clear();
+}
+
+const isCacheable = (url: unknown, config?: AxiosRequestConfig) =>
+  typeof url === "string" &&
+  url.startsWith(`${API_PREFIX}/saro/`) &&
+  !NEVER_CACHE.test(url) &&
+  !config?.responseType &&
+  !config?.signal;
 
 // Attach the DRF auth token to every request
 api.interceptors.request.use((config) => {
@@ -47,6 +70,7 @@ api.interceptors.response.use(
     }
     if (error.response?.status === 401) {
       localStorage.removeItem("auth_token");
+      clearApiCache();
       if (window.location.pathname !== LOGIN_URL) {
         window.location.href = LOGIN_URL;
       }
@@ -54,6 +78,37 @@ api.interceptors.response.use(
     return Promise.reject(error);
   }
 );
+
+const rawGet = api.get.bind(api);
+api.get = (async (url: string, config?: AxiosRequestConfig) => {
+  if (!isCacheable(url, config)) return rawGet(url, config);
+  const key = `${url}?${JSON.stringify(config?.params ?? {})}`;
+  const hit = getCache.get(key);
+  // A copy is handed out so a page that sorts or edits its list in place can't corrupt the cache.
+  const copy = (r: AxiosResponse): AxiosResponse => ({ ...r, data: structuredClone(r.data) });
+  if (hit && Date.now() - hit.at < GET_CACHE_TTL_MS) return copy(hit.response);
+  let pending = getInflight.get(key);
+  if (!pending) {
+    pending = rawGet(url, config)
+      .then((response) => {
+        getCache.set(key, { at: Date.now(), response });
+        return response;
+      })
+      .finally(() => getInflight.delete(key));
+    getInflight.set(key, pending);
+  }
+  return copy(await pending);
+}) as typeof api.get;
+
+// A write changes what every list would show: drop all cached lists as it starts and again when it finishes.
+api.interceptors.request.use((config) => {
+  if ((config.method || "get").toLowerCase() !== "get") clearApiCache();
+  return config;
+});
+api.interceptors.response.use((response) => {
+  if ((response.config.method || "get").toLowerCase() !== "get") clearApiCache();
+  return response;
+});
 
 export interface LoginPayload {
   email: string;
@@ -108,6 +163,7 @@ export const authService = {
       api.post(`${API_PREFIX}/token/logout/`).catch(() => {});
     }
     localStorage.removeItem("auth_token");
+    clearApiCache();
   },
 
   isAuthenticated: (): boolean => {
